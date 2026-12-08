@@ -75,10 +75,9 @@ export function applyLoginItemSettings(openAtLogin: boolean): void {
   try {
     app.setLoginItemSettings({
       openAtLogin,
-      openAsHidden: true,
       type: 'mainAppService'
     })
-    log.info('Login item settings applied', { openAtLogin, openAsHidden: true })
+    log.info('Login item settings applied', { openAtLogin })
   } catch (error) {
     log.warn('Failed to set login item settings', {
       error: error instanceof Error ? error.message : String(error)
