@@ -57,11 +57,34 @@ async function exercise(provider: StorageProvider, size: number): Promise<void> 
   expect(after.status).toBeGreaterThanOrEqual(400)
 }
 
+/**
+ * `docker compose up --wait` returns once the containers run, not once the
+ * servers inside answer (S3Mock, a JVM app, takes several seconds on CI).
+ * Any HTTP response counts as up; only connection errors are retried.
+ */
+async function waitUntilUp(url: string, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  for (;;) {
+    try {
+      await fetch(url, { signal: AbortSignal.timeout(2_000) })
+      return
+    } catch (error) {
+      if (Date.now() > deadline) throw new Error(`${url} didn't come up: ${String(error)}`)
+      await new Promise((r) => setTimeout(r, 500))
+    }
+  }
+}
+
 describe.skipIf(!enabled)('storage providers (emulators)', () => {
   const bucket = `capto-it-${Date.now()}`
   let gcsKeyJson = ''
 
   beforeAll(async () => {
+    await Promise.all([
+      waitUntilUp('http://localhost:9090'),
+      waitUntilUp(`http://127.0.0.1:10000/${AZURITE_ACCOUNT}?comp=list`),
+      waitUntilUp('http://localhost:4443/storage/v1/b?project=test')
+    ])
     const s3 = new S3Client({
       region: 'us-east-1',
       endpoint: 'http://localhost:9090',
@@ -81,7 +104,7 @@ describe.skipIf(!enabled)('storage providers (emulators)', () => {
       client_email: 'it@test.iam.gserviceaccount.com',
       private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
     })
-  })
+  }, 90_000)
 
   afterAll(() => undefined)
 
