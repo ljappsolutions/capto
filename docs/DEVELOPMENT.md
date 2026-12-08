@@ -83,6 +83,23 @@ Emulators don't behave exactly like the real services, especially when validatin
 - **Keep the share-link contract in sync.** If you change `src/shared/shareLink.ts`, update `website/lib/shareLink.ts` too.
 - **Change settings carefully.** If you add or change a setting, update `parseSettings` (and the migration, if the shape changes) so old `settings.json` files still load.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`. Run the same checks locally before pushing (`yarn lint`, `yarn typecheck`, `yarn test`, and `yarn lint` + `yarn build` in `website/`):
+
+| Job | Runner | Checks |
+| --- | --- | --- |
+| `app` | macOS (`macos-26`) | Lint, typecheck, unit tests |
+| `website` | Ubuntu | Lint and build of `website/` |
+| `storage-emulators` | Ubuntu | `yarn test:storage` against S3Mock, Azurite and fake-gcs-server in Docker |
+
+If a run fails before any job starts:
+
+- **"The actions … are not allowed"**: the repository only allows its own actions, actions made by GitHub, and `softprops/action-gh-release`. Adding another third-party action needs a maintainer to allow it in the repository's Actions settings.
+- **"The configuration '…' is not supported"**: GitHub retired that runner image. Move `runs-on` to the current macOS image.
+
+Dependabot opens weekly npm pull requests (root and `website/`) and monthly GitHub Actions ones. Several can be applied together in one pull request; Dependabot closes its own once `main` has the new versions.
+
 ## Troubleshooting
 
 | Symptom | Fix |
