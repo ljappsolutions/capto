@@ -1,5 +1,6 @@
 import { app, Menu, nativeImage, Tray } from 'electron'
 import { join } from 'node:path'
+import { getEdition } from './edition'
 import { markAppQuitting } from './lifecycle'
 import { log } from './logger'
 import { showPickerWindow, showRecordingsWindow, showSettingsWindow } from './windows'
@@ -25,7 +26,7 @@ export function createTray(): Tray {
   if (tray) return tray
 
   tray = new Tray(trayIcon())
-  tray.setToolTip('Capto')
+  tray.setToolTip(getEdition().appName)
   rebuildTrayMenu()
   tray.on('click', () => {
     showPickerWindow()
@@ -58,7 +59,7 @@ export function rebuildTrayMenu(): void {
     },
     { type: 'separator' },
     {
-      label: 'Quit Capto',
+      label: `Quit ${getEdition().appName}`,
       click: () => {
         markAppQuitting()
         app.quit()

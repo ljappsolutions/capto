@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useSettings } from '../hooks/useSettings'
 import type { VideoQuality } from '@shared/types'
-import { SharingSettingsPanel } from '../components/SharingSettingsPanel'
+import { useEdition } from '../edition'
 import '../styles/settings.css'
 
-type Tab = 'general' | 'sharing'
+const GENERAL_TAB = 'general'
 
 const LIMIT_OPTIONS = [
   { label: 'No limit', minutes: 0 },
@@ -17,9 +17,12 @@ const LIMIT_OPTIONS = [
 
 export function SettingsScreen() {
   const { settings, loading, update } = useSettings()
-  const [tab, setTab] = useState<Tab>(() =>
-    new URLSearchParams(window.location.search).get('tab') === 'sharing' ? 'sharing' : 'general'
-  )
+  const { appName, recordingsDirName, settingsTabs } = useEdition()
+  const [tab, setTab] = useState<string>(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab')
+    return settingsTabs.some((t) => t.id === requested) ? requested! : GENERAL_TAB
+  })
+  const editionTab = settingsTabs.find((t) => t.id === tab)
 
   if (loading || !settings) {
     return (
@@ -37,17 +40,19 @@ export function SettingsScreen() {
       </header>
 
       <nav className="settings__tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'general'} className={tab === 'general' ? 'tab active' : 'tab'} onClick={() => setTab('general')}>
+        <button type="button" role="tab" aria-selected={tab === GENERAL_TAB} className={tab === GENERAL_TAB ? 'tab active' : 'tab'} onClick={() => setTab(GENERAL_TAB)}>
           General
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'sharing'} className={tab === 'sharing' ? 'tab active' : 'tab'} onClick={() => setTab('sharing')}>
-          Sharing
-        </button>
+        {settingsTabs.map((t) => (
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
       </nav>
 
-      {tab === 'sharing' ? <SharingSettingsPanel settings={settings} update={update} /> : null}
+      {editionTab ? <editionTab.Component settings={settings} update={update} /> : null}
 
-      {tab === 'general' ? (
+      {tab === GENERAL_TAB ? (
       <section className="panel">
         <div className="field">
           <label className="toggle" htmlFor="login">
@@ -57,16 +62,16 @@ export function SettingsScreen() {
               checked={settings.launchAtLogin}
               onChange={(e) => void update({ launchAtLogin: e.target.checked })}
             />
-            Open Capto when I log in to this Mac
+            Open {appName} when I log in to this Mac
           </label>
           {settings.isPackaged ? (
             <p className="muted">
-              Starts Capto in the menu bar after login (no main window). You can also change this in
+              Starts {appName} in the menu bar after login (no main window). You can also change this in
               System Settings → General → Login Items.
             </p>
           ) : (
             <p className="muted">
-              Saved for packaged Capto.app builds. While running with <code>yarn dev</code>, macOS
+              Saved for packaged {appName}.app builds. While running with <code>yarn dev</code>, macOS
               login items are not modified (to avoid registering Electron).
             </p>
           )}
@@ -118,7 +123,7 @@ export function SettingsScreen() {
         <div className="field">
           <label htmlFor="dir">Recordings directory</label>
           <input id="dir" type="text" value={settings.recordingDirectory ?? ''} readOnly />
-          <p className="muted">Defaults to Movies/Capto. Recordings are saved as MP4 for QuickTime.</p>
+          <p className="muted">Defaults to Movies/{recordingsDirName}. Recordings are saved as MP4 for QuickTime.</p>
         </div>
 
         <div className="field">

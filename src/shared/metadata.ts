@@ -1,10 +1,46 @@
-import type { RecordingMetadata, ShareRecord } from './types'
+import {
+  BYO_STORAGE_BACKEND,
+  type ByoShareRecord,
+  type ExternalShareRecord,
+  type RecordingMetadata,
+  type ShareRecord
+} from './types'
 import { STORAGE_PROVIDERS } from './sharing'
 
 function parseShare(raw: unknown): ShareRecord | null {
   if (typeof raw !== 'object' || raw === null) return null
   const o = raw as Record<string, unknown>
-  if (!STORAGE_PROVIDERS.includes(o.provider as ShareRecord['provider'])) return null
+  // Records written before editions existed have no `backend`: they are BYO.
+  if (o.backend === undefined || o.backend === BYO_STORAGE_BACKEND) return parseByoShare(o)
+  return parseExternalShare(o)
+}
+
+/** Another edition's record: keep it as long as the fields core code relies on are valid. */
+function parseExternalShare(o: Record<string, unknown>): ExternalShareRecord | null {
+  if (
+    typeof o.backend !== 'string' ||
+    !/^[\w.-]{1,64}$/.test(o.backend) ||
+    typeof o.url !== 'string' ||
+    typeof o.createdAt !== 'string' ||
+    typeof o.expiresAt !== 'string'
+  ) {
+    return null
+  }
+  const data =
+    typeof o.data === 'object' && o.data !== null && !Array.isArray(o.data)
+      ? (o.data as Record<string, unknown>)
+      : undefined
+  return {
+    backend: o.backend,
+    url: o.url,
+    createdAt: o.createdAt,
+    expiresAt: o.expiresAt,
+    ...(data ? { data } : {})
+  }
+}
+
+function parseByoShare(o: Record<string, unknown>): ByoShareRecord | null {
+  if (!STORAGE_PROVIDERS.includes(o.provider as ByoShareRecord['provider'])) return null
   if (
     typeof o.location !== 'string' ||
     typeof o.objectKey !== 'string' ||
@@ -15,7 +51,8 @@ function parseShare(raw: unknown): ShareRecord | null {
     return null
   }
   return {
-    provider: o.provider as ShareRecord['provider'],
+    backend: BYO_STORAGE_BACKEND,
+    provider: o.provider as ByoShareRecord['provider'],
     location: o.location,
     objectKey: o.objectKey,
     posterKey: typeof o.posterKey === 'string' ? o.posterKey : undefined,

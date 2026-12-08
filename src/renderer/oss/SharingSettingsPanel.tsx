@@ -5,18 +5,13 @@ import {
   STORAGE_PROVIDERS
 } from '@shared/sharing'
 import type {
-  AppSettings,
-  AppSettingsView,
   CredentialStatus,
   SharingSettings,
   StorageProviderId,
   StorageTestResult
 } from '@shared/types'
+import type { SettingsTabProps } from '../edition'
 
-interface Props {
-  settings: AppSettingsView
-  update: (partial: Partial<AppSettings>) => Promise<AppSettingsView>
-}
 
 const DOC_SLUGS: Record<StorageProviderId, string> = {
   'aws-s3': 'aws-s3',
@@ -70,7 +65,7 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   )
 }
 
-export function SharingSettingsPanel({ settings, update }: Props) {
+export function SharingSettingsPanel({ settings, update }: SettingsTabProps) {
   const sharing = settings.sharing
   const provider = sharing.provider
   const [statuses, setStatuses] = useState<CredentialStatus[]>([])

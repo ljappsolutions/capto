@@ -4,6 +4,7 @@ import type { CameraLayout, CameraOverlay, VideoQuality } from '@shared/types'
 import { CameraOverlayEditor } from '../components/CameraOverlayEditor'
 import { PermissionRow } from '../components/PermissionRow'
 import { SourceCard } from '../components/SourceCard'
+import { useEdition } from '../edition'
 import { useCaptureSources } from '../hooks/useCaptureSources'
 import { useMediaDevices } from '../hooks/useMediaDevices'
 import { usePermissions } from '../hooks/usePermissions'
@@ -21,6 +22,7 @@ export function PickerScreen() {
   const { permissions, refresh: refreshPermissions } = usePermissions()
   const { mics, cameras } = useMediaDevices()
   const { settings, update } = useSettings()
+  const { appName } = useEdition()
   const { prepare, start, state, error: recorderError } = useRecorder()
 
   const [tab, setTab] = useState<Tab>('windows')
@@ -253,9 +255,9 @@ export function PickerScreen() {
         />
         {permissions.screen !== 'granted' ? (
           <p className="muted">
-            Click <strong>Open System Settings</strong> first — Capto probes screen capture so macOS
+            Click <strong>Open System Settings</strong> first — {appName} probes screen capture so macOS
             adds this process to the list. In development the entry is named <strong>Electron</strong>;
-            in a packaged build it appears as <strong>Capto</strong>. Enable it, then quit and reopen
+            in a packaged build it appears as <strong>{appName}</strong>. Enable it, then quit and reopen
             the app.
           </p>
         ) : null}
@@ -284,7 +286,7 @@ export function PickerScreen() {
           onCheckAgain={() => void refreshPermissions()}
         />
         <p className="muted">
-          After granting Screen Recording in System Settings, you may need to quit and reopen Capto
+          After granting Screen Recording in System Settings, you may need to quit and reopen {appName}
           for the change to apply.
         </p>
       </section>

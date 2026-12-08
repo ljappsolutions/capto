@@ -10,20 +10,23 @@ import {
   latestShare,
   normalizePrefix
 } from '@shared/sharing'
-import type {
-  ShareRecord,
-  ShareRequest,
-  SharingSettings,
-  StorageProviderId,
-  StorageTestResult,
-  UploadProgressEvent
+import {
+  BYO_STORAGE_BACKEND,
+  isByoShare,
+  type ByoShareRecord,
+  type RecordingMetadata,
+  type ShareRequest,
+  type SharingSettings,
+  type StorageProviderId,
+  type StorageTestResult,
+  type UploadProgressEvent
 } from '@shared/types'
 import { getCredentials } from './credentials'
-import { log } from './logger'
-import { getRecordingMetadata, updateRecordingMetadata } from './recordings'
-import { loadSettings } from './settings'
+import { log } from '../../logger'
+import { getRecordingMetadata, updateRecordingMetadata } from '../../recordings'
+import { loadSettings } from '../../settings'
 import { createStorageProvider, describeStorageError, type StorageProvider } from './storage'
-import { extractPosterFrame } from './transcode'
+import { extractPosterFrame } from '../../transcode'
 
 type ProgressEmitter = (event: UploadProgressEvent) => void
 
@@ -51,22 +54,27 @@ function currentProvider(sharing = loadSettings().sharing): StorageProvider {
   )
 }
 
-function providerForShare(share: ShareRecord): StorageProvider {
+/** Shares this backend created; other editions' records are left alone. */
+function byoShares(meta: RecordingMetadata | null): ByoShareRecord[] {
+  return (meta?.shares ?? []).filter(isByoShare)
+}
+
+function providerForShare(share: ByoShareRecord): StorageProvider {
   const sharing = withLocation(loadSettings().sharing, share.provider, share.location)
   return createStorageProvider(sharing, getCredentials(share.provider))
 }
 
-function preferredLink(share: ShareRecord, sharing: SharingSettings): string {
+function preferredLink(share: ByoShareRecord, sharing: SharingSettings): string {
   return sharing.linkFormat === 'viewer' && share.viewerUrl ? share.viewerUrl : share.signedUrl
 }
 
 async function signShare(
   provider: StorageProvider,
-  share: Omit<ShareRecord, 'signedUrl' | 'posterUrl' | 'viewerUrl' | 'createdAt' | 'expiresAt'>,
+  share: Omit<ByoShareRecord, 'signedUrl' | 'posterUrl' | 'viewerUrl' | 'createdAt' | 'expiresAt'>,
   expiresInSec: number,
   title: string,
   durationMs: number
-): Promise<ShareRecord> {
+): Promise<ByoShareRecord> {
   const sharing = loadSettings().sharing
   const seconds = clampExpiry(provider.id, expiresInSec)
   const signedUrl = await provider.createSignedUrl(share.objectKey, seconds)
@@ -104,7 +112,7 @@ function titleFromFilename(filename: string): string {
 export async function shareRecording(
   request: ShareRequest,
   emit: ProgressEmitter
-): Promise<ShareRecord> {
+): Promise<ByoShareRecord> {
   const { recordingId } = request
   if (activeUploads.has(recordingId)) {
     throw new Error('This recording is already uploading.')
@@ -148,7 +156,13 @@ export async function shareRecording(
     emit({ recordingId, phase: 'signing', progress: 0.97, message: 'Creating link…' })
     const share = await signShare(
       provider,
-      { provider: provider.id, location: provider.location, objectKey, posterKey },
+      {
+        backend: BYO_STORAGE_BACKEND,
+        provider: provider.id,
+        location: provider.location,
+        objectKey,
+        posterKey
+      },
       request.expiresInSec ?? settings.sharing.defaultExpirySec,
       titleFromFilename(meta.filename),
       meta.durationMs
@@ -182,9 +196,9 @@ export function cancelShare(recordingId: string): void {
 export async function regenerateShareLink(
   recordingId: string,
   expiresInSec?: number
-): Promise<ShareRecord> {
+): Promise<ByoShareRecord> {
   const meta = await getRecordingMetadata(recordingId)
-  const last = latestShare(meta?.shares)
+  const last = latestShare(byoShares(meta))
   if (!meta || !last) throw new Error('This recording has not been uploaded yet.')
   try {
     const settings = loadSettings()
@@ -192,6 +206,7 @@ export async function regenerateShareLink(
     const share = await signShare(
       provider,
       {
+        backend: BYO_STORAGE_BACKEND,
         provider: last.provider,
         location: last.location,
         objectKey: last.objectKey,
@@ -215,10 +230,11 @@ export async function regenerateShareLink(
 /** Delete every uploaded object for this recording; existing links stop working. */
 export async function deleteRemoteCopies(recordingId: string): Promise<void> {
   const meta = await getRecordingMetadata(recordingId)
-  if (!meta?.shares?.length) return
+  const shares = byoShares(meta)
+  if (shares.length === 0) return
   const seen = new Set<string>()
   const failures: string[] = []
-  for (const share of meta.shares) {
+  for (const share of shares) {
     for (const key of [share.objectKey, share.posterKey]) {
       if (!key) continue
       const id = `${share.provider}|${share.location}|${key}`
@@ -234,14 +250,17 @@ export async function deleteRemoteCopies(recordingId: string): Promise<void> {
   if (failures.length > 0) {
     throw new Error(`Some files could not be deleted: ${failures[0]}`)
   }
-  await updateRecordingMetadata(recordingId, (m) => ({ ...m, shares: [] }))
+  await updateRecordingMetadata(recordingId, (m) => ({
+    ...m,
+    shares: (m.shares ?? []).filter((s) => !isByoShare(s))
+  }))
   log.info('Remote copies deleted', { id: recordingId })
 }
 
 /** Copy the preferred link for the latest share (if still valid). */
 export async function copyShareLink(recordingId: string): Promise<string> {
   const meta = await getRecordingMetadata(recordingId)
-  const last = latestShare(meta?.shares)
+  const last = latestShare(byoShares(meta))
   if (!last) throw new Error('This recording has not been uploaded yet.')
   const link = preferredLink(last, loadSettings().sharing)
   clipboard.writeText(link)
@@ -285,6 +304,3 @@ export async function testStorageConnection(): Promise<StorageTestResult> {
   }
 }
 
-export function hasActiveUploads(): boolean {
-  return activeUploads.size > 0
-}

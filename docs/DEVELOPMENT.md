@@ -58,7 +58,7 @@ Every provider has an integration test that runs against a local emulator in Doc
 
 ```bash
 yarn test:storage:up     # S3Mock :9090, Azurite :10000, fake-gcs-server :4443
-yarn test:storage        # CAPTO_STORAGE_IT=1 vitest run src/main/storage
+yarn test:storage        # CAPTO_STORAGE_IT=1 vitest run src/main/sharing/byo/storage
 yarn test:storage:down
 ```
 
@@ -76,7 +76,8 @@ Emulators don't behave exactly like the real services, especially when validatin
 
 ## Writing code
 
-- **Keep the renderer sandboxed.** No Node APIs in `src/renderer` or `src/recorder`. Add an IPC channel in `src/shared/ipc.ts`, a handler in `src/main/ipc.ts` that validates its input, and a method in `src/preload/index.ts`.
+- **Keep the renderer sandboxed.** No Node APIs in `src/renderer` or `src/recorder`. Add an IPC channel in `src/shared/ipc.ts`, a handler in `src/main/ipc.ts` that validates its input, and a method in `src/preload/core.ts`. Bring-your-own-storage channels go in `ByoIpcChannels`, the BYO backend's `registerIpc` and `src/preload/byo.ts` instead.
+- **Keep generic code generic.** Only `src/main/sharing/byo/`, `src/preload/byo.ts` and `src/renderer/oss/` may use bring-your-own-storage code (see [Editions](ARCHITECTURE.md#editions)).
 - **Keep secrets in the main process.** Never log credentials, and never send them to the renderer. `describeStorageError` strips URLs from error messages before they reach the UI.
 - **Put pure logic in `src/shared` with a unit test** next to it (`*.test.ts`).
 - **Keep the share-link contract in sync.** If you change `src/shared/shareLink.ts`, update `website/lib/shareLink.ts` too.

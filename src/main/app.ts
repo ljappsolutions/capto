@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, protocol } from 'electron'
 import { setSystemAudioPreference } from './capture'
+import { setEdition, type CaptoEdition } from './edition'
 import { markAppQuitting } from './lifecycle'
 import { log } from './logger'
 import { registerIpcHandlers, registerMediaProtocol } from './ipc'
@@ -29,13 +30,14 @@ protocol.registerSchemesAsPrivileged([
 
 let initialized = false
 
-export async function startApp(): Promise<void> {
+export async function startApp(edition: CaptoEdition): Promise<void> {
   if (initialized) return
   initialized = true
+  setEdition(edition)
 
   const gotLock = app.requestSingleInstanceLock()
   if (!gotLock) {
-    log.warn('Another Capto instance is running; quitting')
+    log.warn(`Another ${edition.appName} instance is running; quitting`)
     app.quit()
     return
   }
@@ -44,7 +46,7 @@ export async function startApp(): Promise<void> {
     log.info('Second instance launched; focusing tray workflow')
   })
 
-  app.setName('Capto')
+  app.setName(edition.appName)
 
   await app.whenReady()
 
@@ -61,6 +63,8 @@ export async function startApp(): Promise<void> {
 
   createTray()
   registerGlobalShortcut(settings.globalShortcut)
+
+  await edition.onReady?.()
 
   await recoverPartialRecordings()
 

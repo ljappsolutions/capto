@@ -7,7 +7,7 @@ import { Container } from "@/components/ui/Container";
 import { Button } from "@/components/ui/Button";
 import { CaptoMark } from "@/components/ui/Logo";
 import { IconGithub } from "@/components/ui/icons";
-import { siteConfig } from "@/lib/site";
+import { cloudConfig, siteConfig } from "@/lib/site";
 
 const Bar = styled.header`
   position: sticky;
@@ -114,6 +114,7 @@ export function SiteHeader() {
           <NavLink href="/docs" $active={is("/docs")} aria-current={is("/docs") ? "page" : undefined}>
             Docs
           </NavLink>
+          <FeaturesLink href={cloudConfig.url}>Hosted</FeaturesLink>
           <GithubLink href={siteConfig.github} target="_blank" rel="noopener noreferrer" aria-label="Capto on GitHub">
             <IconGithub />
           </GithubLink>

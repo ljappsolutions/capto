@@ -16,7 +16,7 @@
     "package": "yarn build && electron-builder --mac --arm64",
     "package:dir": "yarn build && electron-builder --mac --arm64 --dir",
     "preview": "electron-vite preview",
-    "test:storage": "CAPTO_STORAGE_IT=1 vitest run src/main/storage",
+    "test:storage": "CAPTO_STORAGE_IT=1 vitest run src/main/sharing/byo/storage",
     "test:storage:up": "docker compose -f docker-compose.storage.yml up -d --wait",
     "test:storage:down": "docker compose -f docker-compose.storage.yml down"
   },

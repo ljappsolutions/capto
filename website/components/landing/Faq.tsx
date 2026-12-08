@@ -5,7 +5,7 @@ import styled from "styled-components";
 import type { ReactNode } from "react";
 import { Container } from "@/components/ui/Container";
 import { Section, Eyebrow, SectionTitle, SectionHead } from "@/components/ui/Section";
-import { siteConfig } from "@/lib/site";
+import { cloudConfig, siteConfig } from "@/lib/site";
 
 const List = styled.div`
   display: flex;
@@ -79,6 +79,17 @@ const faqs: { q: string; a: ReactNode }[] = [
         Clone the repository and build it. Capto is distributed as source code: <code>yarn package:dir</code> takes a
         couple of minutes and gives you a <code>Capto.app</code> you compiled yourself. You can sign it with your own
         Apple Developer ID if you have one. See <Link href="/docs/build">Build from source</Link>.
+      </p>
+    ),
+  },
+  {
+    q: "Is there a hosted version?",
+    a: (
+      <p>
+        Yes: <a href={cloudConfig.url}>{cloudConfig.name}</a>, from the same team. It&apos;s this app with sharing built
+        in: sign in, record, and get a link, with no bucket to set up. You pay per video for the days a link stays
+        online, with no subscription (<a href={cloudConfig.pricing}>pricing</a>). Capto itself stays free and open
+        source, and works exactly as described here.
       </p>
     ),
   },

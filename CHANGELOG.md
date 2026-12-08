@@ -4,6 +4,13 @@ All notable changes to Capto are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+- Internal: Capto is now split into a reusable core and the open-source "edition", so other apps can reuse it with a different way of sharing. Nothing changes for users: settings, credentials and share history keep working. See [Editions](docs/ARCHITECTURE.md#editions).
+  - Sharing goes through a `ShareBackend`. The bring-your-own-storage code moved to `src/main/sharing/byo/` (`yarn test:storage` now runs `src/main/sharing/byo/storage`).
+  - New entry points for editions: `startApp(edition)` (`src/main/lib.ts`), `createCoreApi()` (`src/preload/core.ts`) and `renderCapto(edition)` (`src/renderer/lib.ts`).
+  - Editions can set their own default record shortcut (`defaultGlobalShortcut`), and `src/main/lib.ts` also exports `showWindow`.
+  - New IPC channel `capto:get-share-status`. Share records now carry a `backend` field; older records are read as bring-your-own storage.
+
 ## [0.2.0] - 2026-11-26
 
 First open-source release.

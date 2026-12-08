@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildObjectKey,
+  byoShareStatus,
   clampExpiry,
+  DEFAULT_SHARING,
   expiryOptionsFor,
   formatExpiry,
   normalizePrefix,
@@ -9,6 +11,7 @@ import {
   shareStatus,
   validateSharingConfig
 } from './sharing'
+import type { SharingSettings } from './types'
 
 describe('sharing', () => {
   it('normalizes prefixes and blocks traversal', () => {
@@ -57,6 +60,7 @@ describe('sharing', () => {
   it('computes share status and expiry labels', () => {
     const now = Date.parse('2026-01-01T00:00:00Z')
     const share = {
+      backend: 'byo-storage' as const,
       provider: 'aws-s3' as const,
       location: 'b',
       objectKey: 'k',
@@ -70,5 +74,34 @@ describe('sharing', () => {
     expect(formatExpiry(share.expiresAt, now)).toBe('Expires in 2 days')
     expect(formatExpiry('2026-01-01T05:00:00Z', now)).toBe('Expires in 5 h')
     expect(formatExpiry('2026-01-10T00:00:00Z', now)).toBe('Expires in 9 days')
+  })
+})
+
+describe('byoShareStatus', () => {
+  const configured: SharingSettings = {
+    ...DEFAULT_SHARING,
+    provider: 'aws-s3',
+    aws: { region: 'us-east-1', bucket: 'my-recordings' }
+  }
+
+  it('asks for a provider first', () => {
+    const status = byoShareStatus(DEFAULT_SHARING, false)
+    expect(status).toMatchObject({ backend: 'byo-storage', ready: false, message: 'Choose a storage provider.' })
+  })
+
+  it('asks for credentials once the settings are complete', () => {
+    expect(byoShareStatus(configured, false)).toMatchObject({
+      ready: false,
+      message: 'Add your storage credentials'
+    })
+  })
+
+  it('is ready with settings and credentials, offering durations up to the provider max', () => {
+    const status = byoShareStatus({ ...configured, autoUpload: true, defaultExpirySec: 86400 }, true)
+    expect(status.ready).toBe(true)
+    expect(status.message).toBeUndefined()
+    expect(status.autoShare).toBe(true)
+    expect(status.defaultDurationSec).toBe(86400)
+    expect(status.durations.map((d) => d.label)).toEqual(['1 hour', '1 day', '3 days', '7 days'])
   })
 })
