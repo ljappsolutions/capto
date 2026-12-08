@@ -23,7 +23,7 @@ CI runs the same checks on every pull request.
 
 ## Project layout
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the app fits together and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the dev workflow, macOS permission quirks in dev, and troubleshooting. In short: `src/main` (Electron main process, including `src/main/storage` cloud providers), `src/preload` (typed bridge), `src/renderer` (React UI), `src/recorder` (capture/compositing), `src/shared` (pure, unit-tested helpers and IPC contracts), `website/` (Next.js site + share viewer).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the app fits together and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the dev workflow, macOS permission quirks in dev, and troubleshooting. In short: `src/main` (Electron main process, including the bring-your-own-storage sharing code in `src/main/sharing/byo`), `src/preload` (typed bridge), `src/renderer` (React UI), `src/recorder` (capture/compositing), `src/shared` (pure, unit-tested helpers and IPC contracts), `website/` (Next.js site + share viewer).
 
 ## Testing cloud storage providers without accounts
 

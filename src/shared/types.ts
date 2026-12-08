@@ -82,7 +82,13 @@ export interface StorageTestResult {
   step?: 'config' | 'write' | 'sign' | 'read' | 'delete'
 }
 
-export interface ShareRecord {
+/** Id of the bring-your-own-storage share backend (the open-source edition's). */
+export const BYO_STORAGE_BACKEND = 'byo-storage'
+
+/** A link created by the bring-your-own-storage backend (pre-signed URLs on the user's bucket). */
+export interface ByoShareRecord {
+  /** Missing in metadata written before editions existed; parsed as 'byo-storage'. */
+  backend: typeof BYO_STORAGE_BACKEND
   provider: StorageProviderId
   /** Bucket or container. */
   location: string
@@ -93,6 +99,48 @@ export interface ShareRecord {
   viewerUrl?: string
   createdAt: string
   expiresAt: string
+}
+
+/**
+ * A link created by another edition's share backend (e.g. a hosted service).
+ * Core code only relies on `url`, `createdAt` and `expiresAt`; `data` belongs
+ * to the backend that wrote it.
+ */
+export interface ExternalShareRecord {
+  backend: string
+  url: string
+  createdAt: string
+  expiresAt: string
+  data?: Record<string, unknown>
+}
+
+/** One entry of a recording's share history (`RecordingMetadata.shares`). */
+export type ShareRecord = ByoShareRecord | ExternalShareRecord
+
+export function isByoShare(share: ShareRecord): share is ByoShareRecord {
+  return share.backend === BYO_STORAGE_BACKEND
+}
+
+/** A link-duration choice offered by the share backend. */
+export interface ShareDurationOption {
+  seconds: number
+  /** e.g. "7 days". */
+  label: string
+  /** Extra info, e.g. a cost ("7 credits"). */
+  detail?: string
+}
+
+/** What the UI needs to know before offering to share (`capto:get-share-status`). */
+export interface ShareBackendStatus {
+  backend: string
+  /** False until the backend is set up (credentials, sign-in, …). */
+  ready: boolean
+  /** Why it isn't ready, shown in the setup prompt. */
+  message?: string
+  durations: ShareDurationOption[]
+  defaultDurationSec: number
+  /** Share automatically when a recording finishes. */
+  autoShare: boolean
 }
 
 export interface UploadProgressEvent {
@@ -106,7 +154,7 @@ export interface UploadProgressEvent {
 
 export interface ShareRequest {
   recordingId: string
-  /** Defaults to settings.sharing.defaultExpirySec. */
+  /** Defaults to the backend's default duration. */
   expiresInSec?: number
 }
 

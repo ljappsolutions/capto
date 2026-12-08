@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { formatBytes, formatDuration } from '@shared/format'
 import type { RecordingMetadata } from '@shared/types'
-import { SharePanel } from '../components/SharePanel'
-import { useCredentialsReady } from '../hooks/useCredentialsReady'
-import { useSettings } from '../hooks/useSettings'
+import { useEdition } from '../edition'
 import '../styles/complete.css'
 
 export function CompleteScreen() {
@@ -14,8 +12,7 @@ export function CompleteScreen() {
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
-  const { settings } = useSettings()
-  const credentialsReady = useCredentialsReady(settings?.sharing.provider ?? null)
+  const { SharePanel, shareHint } = useEdition()
 
   const reloadMeta = useCallback(async () => {
     const items = await window.recorderAPI.listRecordings()
@@ -65,7 +62,7 @@ export function CompleteScreen() {
     <div className="app-shell complete">
       <header>
         <h1>Recording Complete</h1>
-        <p className="muted">Saved locally on this Mac. Share it from your own cloud below.</p>
+        <p className="muted">Saved locally on this Mac. {shareHint}</p>
       </header>
 
       {error ? <p className="error-text">{error}</p> : null}
@@ -110,9 +107,7 @@ export function CompleteScreen() {
             <h3 className="complete__section-title">Share with a link</h3>
             <SharePanel
               meta={meta}
-              settings={settings}
-              credentialsReady={credentialsReady}
-              autoStart={Boolean(settings?.sharing.autoUpload) && !meta.shares?.length}
+              autoStart={!meta.shares?.length}
               onChanged={() => void reloadMeta()}
             />
           </div>

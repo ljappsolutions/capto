@@ -1,5 +1,6 @@
 import type {
   CredentialStatus,
+  ShareBackendStatus,
   ShareRecord,
   ShareRequest,
   StorageProviderId,
@@ -50,10 +51,7 @@ export const IpcChannels = {
   recorderCommand: 'capto:recorder-command',
   recorderEvent: 'capto:recorder-event',
   exportProgress: 'capto:export-progress',
-  getCredentialStatuses: 'capto:get-credential-statuses',
-  saveCredentials: 'capto:save-credentials',
-  clearCredentials: 'capto:clear-credentials',
-  testStorage: 'capto:test-storage',
+  getShareStatus: 'capto:get-share-status',
   shareRecording: 'capto:share-recording',
   cancelShare: 'capto:cancel-share',
   regenerateShareLink: 'capto:regenerate-share-link',
@@ -61,6 +59,14 @@ export const IpcChannels = {
   deleteRemoteCopies: 'capto:delete-remote-copies',
   uploadProgress: 'capto:upload-progress',
   openDocs: 'capto:open-docs'
+} as const
+
+/** Channels of the bring-your-own-storage share backend (open-source edition only). */
+export const ByoIpcChannels = {
+  getCredentialStatuses: 'capto:get-credential-statuses',
+  saveCredentials: 'capto:save-credentials',
+  clearCredentials: 'capto:clear-credentials',
+  testStorage: 'capto:test-storage'
 } as const
 
 export type RecorderCommand =
@@ -91,9 +97,12 @@ export type RecorderBridgeEvent =
 
 export type { ExportProgressEvent }
 
-export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels]
+export type IpcChannel =
+  | (typeof IpcChannels)[keyof typeof IpcChannels]
+  | (typeof ByoIpcChannels)[keyof typeof ByoIpcChannels]
 
-export interface RecorderAPI {
+/** The bridge every edition exposes as `window.recorderAPI`. */
+export interface CoreRecorderAPI {
   getCaptureSources: () => Promise<CaptureSource[]>
   setSelectedCaptureSource: (
     sourceId: string | null,
@@ -133,17 +142,26 @@ export interface RecorderAPI {
   onRecorderEvent: (listener: (event: RecorderBridgeEvent) => void) => () => void
   publishRecorderEvent: (event: RecorderBridgeEvent) => Promise<void>
   onExportProgress: (listener: (event: ExportProgressEvent) => void) => () => void
-  /** Only status + hint come back; secrets never return to the renderer. */
-  getCredentialStatuses: () => Promise<CredentialStatus[]>
-  saveCredentials: (credentials: unknown) => Promise<CredentialStatus>
-  clearCredentials: (provider: StorageProviderId) => Promise<CredentialStatus>
-  testStorage: () => Promise<StorageTestResult>
+  /** Is the edition's share backend set up, and which durations can be picked. */
+  getShareStatus: (recordingId?: string) => Promise<ShareBackendStatus>
   shareRecording: (request: ShareRequest) => Promise<ShareRecord>
   cancelShare: (recordingId: string) => Promise<void>
   regenerateShareLink: (recordingId: string, expiresInSec?: number) => Promise<ShareRecord>
   copyShareLink: (recordingId: string) => Promise<string>
   deleteRemoteCopies: (recordingId: string) => Promise<void>
   onUploadProgress: (listener: (event: UploadProgressEvent) => void) => () => void
-  /** Opens a page under the website's /docs in the default browser. */
+  /** Opens a page under the edition's docs in the default browser. */
   openDocs: (slug: string) => Promise<void>
 }
+
+/** Bring-your-own-storage additions to the bridge (open-source edition). */
+export interface ByoStorageAPI {
+  /** Only status + hint come back; secrets never return to the renderer. */
+  getCredentialStatuses: () => Promise<CredentialStatus[]>
+  saveCredentials: (credentials: unknown) => Promise<CredentialStatus>
+  clearCredentials: (provider: StorageProviderId) => Promise<CredentialStatus>
+  testStorage: () => Promise<StorageTestResult>
+}
+
+/** The open-source edition's full bridge. */
+export type RecorderAPI = CoreRecorderAPI & ByoStorageAPI

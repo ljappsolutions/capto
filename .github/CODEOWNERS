@@ -7,6 +7,5 @@
 
 # Sensitive areas: workflows, credentials and storage code.
 /.github/             @YOUR_GITHUB_USERNAME
-/src/main/credentials.ts @YOUR_GITHUB_USERNAME
-/src/main/storage/    @YOUR_GITHUB_USERNAME
+/src/main/sharing/    @YOUR_GITHUB_USERNAME
 /website/sst.config.ts @YOUR_GITHUB_USERNAME

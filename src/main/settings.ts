@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { SETTINGS_FILENAME } from '@shared/constants'
 import { DEFAULT_SETTINGS, parseSettings } from '@shared/settings'
 import type { AppSettings } from '@shared/types'
+import { currentEdition, getEdition } from './edition'
 import { log } from './logger'
 
 export { parseSettings } from '@shared/settings'
@@ -18,24 +19,32 @@ export function getDefaultSettings(): AppSettings {
   return { ...DEFAULT_SETTINGS }
 }
 
+/** Capto's defaults, with the edition's own record shortcut. */
+function editionDefaults(): AppSettings {
+  const shortcut = currentEdition()?.defaultGlobalShortcut
+  return { ...DEFAULT_SETTINGS, ...(shortcut ? { globalShortcut: shortcut } : {}) }
+}
+
 export function loadSettings(): AppSettings {
   if (cached) return { ...cached }
 
   const path = settingsPath()
   try {
     if (!existsSync(path)) {
-      cached = { ...DEFAULT_SETTINGS }
+      cached = editionDefaults()
       saveSettings(cached)
       return { ...cached }
     }
     const raw = JSON.parse(readFileSync(path, 'utf8')) as unknown
     cached = parseSettings(raw)
+    const saved = (raw as { globalShortcut?: unknown } | null)?.globalShortcut
+    if (typeof saved !== 'string' || saved.length === 0) cached.globalShortcut = editionDefaults().globalShortcut
     return { ...cached }
   } catch (error) {
     log.error('Failed to load settings; using defaults', {
       error: error instanceof Error ? error.message : String(error)
     })
-    cached = { ...DEFAULT_SETTINGS }
+    cached = editionDefaults()
     return { ...cached }
   }
 }
@@ -93,5 +102,5 @@ export function resolveRecordingDirectory(settings?: AppSettings): string {
   if (current.recordingDirectory && current.recordingDirectory.length > 0) {
     return current.recordingDirectory
   }
-  return join(app.getPath('videos'), 'Capto')
+  return join(app.getPath('videos'), getEdition().recordingsDirName)
 }

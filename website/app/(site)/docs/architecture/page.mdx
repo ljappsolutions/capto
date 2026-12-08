@@ -30,7 +30,8 @@ Capto is one Electron app in TypeScript: Node.js in the main process and React i
 
 | File | What it does |
 | --- | --- |
-| `index.ts`, `app.ts`, `lifecycle.ts` | Startup, single-instance lock, quit handling, launch at login |
+| `index.ts`, `app.ts`, `lifecycle.ts` | Startup, single-instance lock, quit handling, launch at login. `index.ts` starts the open-source edition |
+| `edition.ts`, `lib.ts` | Edition config and the entry point for apps built on Capto ([details](https://github.com/ljappsolutions/capto/blob/main/docs/ARCHITECTURE.md#editions)) |
 | `tray.ts`, `shortcuts.ts` | Menu bar icon and the global shortcut |
 | `windows.ts` | Creates and positions every window, and parks the recording host during a recording |
 | `capture.ts` | Lists screens and windows (leaving out Capto's own), and answers `getDisplayMedia` with the chosen source plus loopback audio |
@@ -38,9 +39,10 @@ Capto is one Electron app in TypeScript: Node.js in the main process and React i
 | `recordings.ts` | Appends chunks to `.partial.webm`, finalizes, lists, renames and deletes recordings, and recovers interrupted ones |
 | `transcode.ts` | WebM → MP4 (H.264/AAC) and poster frames with the bundled `ffmpeg-static` |
 | `settings.ts` | Loads and saves `settings.json` through the shared parser, migrating older formats |
-| `credentials.ts` | Cloud credentials encrypted with `safeStorage` (Keychain) in `credentials.bin`, mode 0600 |
-| `sharing.ts` | Upload with progress, sign, record shares in metadata, clipboard, test connection, revoke |
-| `storage/` | `s3.ts`, `azure.ts`, `gcs.ts` behind one `StorageProvider` interface |
+| `sharing/types.ts` | The `ShareBackend` interface the sharing IPC channels call |
+| `sharing/byo/sharing.ts` | Upload with progress, sign, record shares in metadata, clipboard, test connection, revoke |
+| `sharing/byo/credentials.ts` | Cloud credentials encrypted with `safeStorage` (Keychain) in `credentials.bin`, mode 0600 |
+| `sharing/byo/storage/` | `s3.ts`, `azure.ts`, `gcs.ts` behind one `StorageProvider` interface |
 
 ## The recording pipeline
 
@@ -82,5 +84,5 @@ Objects go to `{folder}/{yyyy}/{mm}/{recordingId}/{file}`, next to a `poster.jpg
 ## Tests
 
 - `src/shared/*.test.ts`: unit tests for the pure helpers (Vitest).
-- `src/main/storage/providers.integration.test.ts`: upload, sign, fetch and delete against S3Mock, Azurite and fake-gcs-server. It runs only with `CAPTO_STORAGE_IT=1` (`yarn test:storage`).
+- `src/main/sharing/byo/storage/providers.integration.test.ts`: upload, sign, fetch and delete against S3Mock, Azurite and fake-gcs-server. It runs only with `CAPTO_STORAGE_IT=1` (`yarn test:storage`).
 - CI (`.github/workflows/ci.yml`) runs typecheck, lint, the unit tests, the website build and the emulator tests.

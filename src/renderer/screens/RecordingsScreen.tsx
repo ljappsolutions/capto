@@ -2,9 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatBytes, formatDuration } from '@shared/format'
 import { formatExpiry, shareStatus, latestShare } from '@shared/sharing'
 import type { RecordingListItem } from '@shared/types'
-import { SharePanel } from '../components/SharePanel'
-import { useCredentialsReady } from '../hooks/useCredentialsReady'
-import { useSettings } from '../hooks/useSettings'
+import { useEdition } from '../edition'
 import '../styles/recordings.css'
 
 export function RecordingsScreen() {
@@ -12,8 +10,7 @@ export function RecordingsScreen() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sharingId, setSharingId] = useState<string | null>(null)
-  const { settings } = useSettings()
-  const credentialsReady = useCredentialsReady(settings?.sharing.provider ?? null)
+  const { SharePanel } = useEdition()
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -111,8 +108,6 @@ export function RecordingsScreen() {
               <div className="recording-item__share">
                 <SharePanel
                   meta={metadata}
-                  settings={settings}
-                  credentialsReady={credentialsReady}
                   compact
                   onChanged={() => void refresh()}
                 />

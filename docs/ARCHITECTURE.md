@@ -18,7 +18,8 @@ Security baseline for every window: `contextIsolation: true`, `nodeIntegration: 
 
 | File | What it does |
 | --- | --- |
-| `index.ts`, `app.ts`, `lifecycle.ts` | Startup, single-instance lock, quitting, launch at login |
+| `index.ts`, `app.ts`, `lifecycle.ts` | Startup, single-instance lock, quitting, launch at login. `index.ts` starts the open-source edition (`oss-edition.ts`) |
+| `edition.ts`, `lib.ts` | The edition config and the main-process entry point for editions (see [Editions](#editions)) |
 | `tray.ts`, `shortcuts.ts` | Menu bar icon and the global shortcut |
 | `windows.ts` | Creates and positions every window. Parks the recording host during a recording (see below) |
 | `capture.ts` | Lists screens and windows with `desktopCapturer`, leaving out Capto's own windows, and answers `getDisplayMedia` with the selected source and loopback audio |
@@ -26,9 +27,11 @@ Security baseline for every window: `contextIsolation: true`, `nodeIntegration: 
 | `recordings.ts` | Writes chunks to `.partial.webm` as they arrive, finalizes, lists, renames and deletes recordings and their metadata JSON, and recovers interrupted recordings on launch |
 | `transcode.ts` | Converts WebM to MP4 (H.264/AAC) with the bundled `ffmpeg-static`, and extracts poster frames |
 | `settings.ts` | Loads and saves `settings.json` through the parser in `src/shared/settings.ts`, migrating older formats |
-| `credentials.ts` | Cloud credentials encrypted with `safeStorage` (Keychain) in `credentials.bin`, mode 0600 |
-| `sharing.ts` | Upload with progress, sign links, record shares in metadata, copy links to the clipboard, test connection, revoke |
-| `storage/` | One `StorageProvider` implementation per provider (`s3.ts`, `azure.ts`, `gcs.ts`) behind a common interface (`types.ts`, `index.ts`) |
+| `sharing/types.ts` | The `ShareBackend` interface that the sharing IPC channels call |
+| `sharing/byo/index.ts` | The bring-your-own-storage backend used by the open-source edition, plus its credentials and connection-test channels |
+| `sharing/byo/sharing.ts` | Upload with progress, sign links, record shares in metadata, copy links to the clipboard, test connection, revoke |
+| `sharing/byo/credentials.ts` | Cloud credentials encrypted with `safeStorage` (Keychain) in `credentials.bin`, mode 0600 |
+| `sharing/byo/storage/` | One `StorageProvider` implementation per provider (`s3.ts`, `azure.ts`, `gcs.ts`) behind a common interface (`types.ts`, `index.ts`) |
 
 ## How a recording works
 
@@ -53,6 +56,24 @@ Capto (main process) ──upload──► your bucket ◄──GET (pre-signed)
 - Links are pre-signed GET URLs: SigV4 for S3, SAS for Azure, V4 signed URLs for GCS. Expiry is limited per provider (`MAX_EXPIRY_SEC`).
 - The viewer link carries a base64url JSON payload `{v, u, p?, t?, e?, d?}` in the URL fragment, defined in `src/shared/shareLink.ts`. Browsers never send the fragment to the server, so the website never sees the storage URL. `website/lib/shareLink.ts` is a verbatim copy, so change the two together.
 - Share history is stored in the recording's metadata JSON (`shares`), which drives the badges and the "expires in" labels.
+
+## Editions
+
+Capto is built so another app (an "edition") can reuse everything except how recordings are shared. The open-source build is itself an edition: the **bring-your-own-storage** one. An edition supplies three small entry files and gets the rest of the app unchanged.
+
+| Process | Entry point | The open-source edition passes |
+| --- | --- | --- |
+| Main | `startApp(edition)` from `src/main/lib.ts` | `src/main/oss-edition.ts`: name, recordings folder, docs URL, and `createByoStorageBackend()` |
+| Preload | `createCoreApi()` from `src/preload/core.ts` | `src/preload/index.ts`: the core bridge plus `createByoApi()` (credentials, connection test) |
+| Renderer | `renderCapto(edition)` from `src/renderer/lib.ts` | `src/renderer/oss/edition.ts`: name, the **Sharing** settings tab, and the `SharePanel` component |
+
+**The share backend** (`ShareBackend` in `src/main/sharing/types.ts`) is the swap point. It says whether sharing is set up and which durations to offer (`status`), and it uploads (`share`), cancels, extends, copies and removes links. The generic channels (`capto:get-share-status`, `capto:share-recording`, `capto:regenerate-share-link`, `capto:copy-share-link`, `capto:delete-remote-copies`, `capto:cancel-share`) validate their input and call it. A backend can register channels of its own (`registerIpc`), as the BYO backend does for credentials.
+
+**Share records.** Each entry in a recording's `shares` has a `backend` field. Records written before editions existed have none and are read as `byo-storage`. Records from another backend are kept as long as they have `url`, `createdAt` and `expiresAt`. Each backend only reads and deletes its own records.
+
+**What stays generic.** Code outside `src/main/sharing/byo/`, `src/preload/byo.ts` and `src/renderer/oss/` must not use bring-your-own-storage code. In the renderer, `window.recorderAPI` is typed as `CaptoBridge`, which has only the core methods. The open-source edition adds the BYO methods in `src/renderer/oss/env.d.ts`, so an edition that leaves that folder out gets a type error wherever generic code uses them.
+
+**Stability.** The three entry points, `CaptoEdition`, `ShareBackend` and `RendererEdition` are a public API for editions. Note breaking changes to them in the CHANGELOG.
 
 ## Files on disk
 

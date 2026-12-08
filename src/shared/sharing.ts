@@ -1,5 +1,11 @@
 import { DEFAULT_VIEWER_BASE_URL } from './shareLink'
-import type { ShareRecord, SharingSettings, StorageProviderId } from './types'
+import {
+  BYO_STORAGE_BACKEND,
+  type ShareBackendStatus,
+  type ShareRecord,
+  type SharingSettings,
+  type StorageProviderId
+} from './types'
 
 export const STORAGE_PROVIDERS: readonly StorageProviderId[] = [
   'aws-s3',
@@ -139,6 +145,26 @@ export function locationFor(s: SharingSettings): string {
   }
 }
 
+/**
+ * Share status of the bring-your-own-storage backend: ready once the
+ * provider settings are complete and its credentials are stored.
+ */
+export function byoShareStatus(
+  sharing: SharingSettings,
+  credentialsConfigured: boolean
+): ShareBackendStatus {
+  const problem = validateSharingConfig(sharing)
+  const ready = !problem && credentialsConfigured
+  return {
+    backend: BYO_STORAGE_BACKEND,
+    ready,
+    message: ready ? undefined : (problem ?? 'Add your storage credentials'),
+    durations: expiryOptionsFor(sharing.provider).map((o) => ({ seconds: o.seconds, label: o.label })),
+    defaultDurationSec: sharing.defaultExpirySec,
+    autoShare: sharing.autoUpload
+  }
+}
+
 /** Returns a human-readable problem, or null when the non-secret config is complete. */
 export function validateSharingConfig(s: SharingSettings): string | null {
   if (!s.provider) return 'Choose a storage provider.'
@@ -181,7 +207,7 @@ export function buildObjectKey(
 
 export type ShareStatus = 'none' | 'active' | 'expired'
 
-export function latestShare(shares: ShareRecord[] | undefined): ShareRecord | null {
+export function latestShare<T extends ShareRecord>(shares: T[] | undefined): T | null {
   if (!shares || shares.length === 0) return null
   return [...shares].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
 }

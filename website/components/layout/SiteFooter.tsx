@@ -4,7 +4,7 @@ import Link from "next/link";
 import styled from "styled-components";
 import { Container } from "@/components/ui/Container";
 import { CaptoMark } from "@/components/ui/Logo";
-import { siteConfig } from "@/lib/site";
+import { cloudConfig, siteConfig } from "@/lib/site";
 
 const Foot = styled.footer`
   border-top: 1px solid ${({ theme }) => theme.colors.line};
@@ -70,6 +70,9 @@ export function SiteFooter() {
           </BrandLine>
           <Small>An open-source macOS screen recorder you build, own and host. Your recordings, your bucket, your links.</Small>
           <Small>MIT licensed. No service, no accounts, no tracking.</Small>
+          <Small>
+            Rather not build or host it? <a href={cloudConfig.url}>{cloudConfig.name}</a> is the hosted version.
+          </Small>
         </Col>
         <Col>
           <h2>Project</h2>
@@ -77,6 +80,7 @@ export function SiteFooter() {
           <Link href="/#how-it-works">How it works</Link>
           <Link href="/#faq">FAQ</Link>
           <Link href="/privacy">Privacy</Link>
+          <a href={cloudConfig.url}>{cloudConfig.name}</a>
         </Col>
         <Col>
           <h2>Docs</h2>

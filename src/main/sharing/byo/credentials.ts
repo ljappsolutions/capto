@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { CREDENTIALS_FILENAME } from '@shared/constants'
 import { STORAGE_PROVIDERS } from '@shared/sharing'
 import type { CredentialStatus, StorageCredentials, StorageProviderId } from '@shared/types'
-import { log } from './logger'
+import { log } from '../../logger'
 
 /**
  * Encrypted credential store. Secrets are encrypted with Electron safeStorage

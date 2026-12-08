@@ -1,24 +1,8 @@
 import { app, BrowserWindow, ipcMain, protocol, net, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { IpcChannels, type RecorderBridgeEvent, type RecorderCommand } from '@shared/ipc'
-import { DEFAULT_VIEWER_BASE_URL } from '@shared/shareLink'
-import { STORAGE_PROVIDERS } from '@shared/sharing'
-import type {
-  AppSettings,
-  ShareRequest,
-  StorageProviderId,
-  UploadProgressEvent,
-  WindowKind
-} from '@shared/types'
-import { allCredentialStatuses, clearCredentials, saveCredentials } from './credentials'
-import {
-  cancelShare,
-  copyShareLink,
-  deleteRemoteCopies,
-  regenerateShareLink,
-  shareRecording,
-  testStorageConnection
-} from './sharing'
+import type { AppSettings, ShareRequest, UploadProgressEvent, WindowKind } from '@shared/types'
+import { getEdition } from './edition'
 import {
   getCaptureSources,
   installDisplayMediaHandler,
@@ -232,56 +216,47 @@ export function registerIpcHandlers(): void {
     return id
   }
 
-  const assertProvider = (p: unknown): StorageProviderId => {
-    if (!STORAGE_PROVIDERS.includes(p as StorageProviderId)) throw new Error('Unknown provider')
-    return p as StorageProviderId
-  }
+  const optionalDuration = (v: unknown): number | undefined =>
+    typeof v === 'number' ? v : undefined
 
-  ipcMain.handle(IpcChannels.getCredentialStatuses, async () => allCredentialStatuses())
+  // Sharing goes through the edition's backend; its own channels (if any) too.
+  const backend = getEdition().shareBackend
+  backend.registerIpc?.(ipcMain)
 
-  ipcMain.handle(IpcChannels.saveCredentials, async (_e, credentials: unknown) =>
-    saveCredentials(credentials)
+  ipcMain.handle(IpcChannels.getShareStatus, async (_e, id: unknown) =>
+    backend.status(id === undefined ? undefined : assertRecordingId(id))
   )
-
-  ipcMain.handle(IpcChannels.clearCredentials, async (_e, provider: unknown) =>
-    clearCredentials(assertProvider(provider))
-  )
-
-  ipcMain.handle(IpcChannels.testStorage, async () => testStorageConnection())
 
   ipcMain.handle(IpcChannels.shareRecording, async (_e, request: ShareRequest) =>
-    shareRecording(
+    backend.share(
       {
         recordingId: assertRecordingId(request?.recordingId),
-        expiresInSec:
-          typeof request?.expiresInSec === 'number' ? request.expiresInSec : undefined
+        expiresInSec: optionalDuration(request?.expiresInSec)
       },
       broadcastUpload
     )
   )
 
   ipcMain.handle(IpcChannels.cancelShare, async (_e, id: unknown) => {
-    cancelShare(assertRecordingId(id))
+    backend.cancel(assertRecordingId(id))
   })
 
   ipcMain.handle(IpcChannels.regenerateShareLink, async (_e, id: unknown, expiresInSec: unknown) =>
-    regenerateShareLink(
-      assertRecordingId(id),
-      typeof expiresInSec === 'number' ? expiresInSec : undefined
-    )
+    backend.extend(assertRecordingId(id), optionalDuration(expiresInSec))
   )
 
   ipcMain.handle(IpcChannels.copyShareLink, async (_e, id: unknown) =>
-    copyShareLink(assertRecordingId(id))
+    backend.copyLink(assertRecordingId(id))
   )
 
   ipcMain.handle(IpcChannels.deleteRemoteCopies, async (_e, id: unknown) =>
-    deleteRemoteCopies(assertRecordingId(id))
+    backend.remove(assertRecordingId(id))
   )
 
   ipcMain.handle(IpcChannels.openDocs, async (_e, slug: unknown) => {
     const safe = typeof slug === 'string' && /^[a-z0-9/-]{0,80}$/.test(slug) ? slug : ''
-    await shell.openExternal(`${DEFAULT_VIEWER_BASE_URL}/docs${safe ? `/${safe}` : ''}`)
+    const base = getEdition().docsBaseUrl.replace(/\/+$/, '')
+    await shell.openExternal(`${base}${safe ? `/${safe}` : ''}`)
   })
 
   log.info('IPC handlers registered')

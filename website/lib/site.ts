@@ -17,3 +17,10 @@ export const siteConfig = {
   goodFirstIssues: `${repoUrl}/labels/good%20first%20issue`,
   license: `${repoUrl}/blob/main/LICENSE`,
 } as const;
+
+/** The hosted edition, run by the same team: for people who'd rather not build or host anything. */
+export const cloudConfig = {
+  name: "Capto Cloud",
+  url: "https://captocloud.app",
+  pricing: "https://captocloud.app/pricing/",
+} as const;

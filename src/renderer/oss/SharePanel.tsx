@@ -1,40 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { expiryOptionsFor, formatExpiry, validateSharingConfig } from '@shared/sharing'
-import type { AppSettingsView, RecordingMetadata } from '@shared/types'
+import { formatExpiry } from '@shared/sharing'
+import type { SharePanelProps } from '../edition'
 import { useShare } from '../hooks/useShare'
+import { useShareStatus } from '../hooks/useShareStatus'
 
-interface Props {
-  meta: RecordingMetadata
-  settings: AppSettingsView | null
-  /** Credentials configured for the active provider. */
-  credentialsReady: boolean
-  compact?: boolean
-  /** Start uploading as soon as the panel mounts (auto-upload setting). */
-  autoStart?: boolean
-  onChanged?: () => void
-}
-
-export function SharePanel({
-  meta,
-  settings,
-  credentialsReady,
-  compact = false,
-  autoStart = false,
-  onChanged
-}: Props) {
+/** Share UI for bring-your-own storage: pick a link expiry, upload, renew, delete. */
+export function SharePanel({ meta, compact = false, autoStart = false, onChanged }: SharePanelProps) {
   const share = useShare(meta, onChanged)
-  const provider = settings?.sharing.provider ?? null
-  const options = expiryOptionsFor(provider)
-  const [expiry, setExpiry] = useState<number>(settings?.sharing.defaultExpirySec ?? 7 * 86400)
+  const status = useShareStatus(meta.id)
+  const options = status?.durations ?? []
+  const [expiry, setExpiry] = useState<number>(status?.defaultDurationSec ?? 7 * 86400)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const autoStarted = useRef(false)
 
   useEffect(() => {
-    if (settings) setExpiry(settings.sharing.defaultExpirySec)
-  }, [settings])
+    if (status) setExpiry(status.defaultDurationSec)
+  }, [status])
 
-  const configProblem = settings ? validateSharingConfig(settings.sharing) : 'Loading…'
-  const ready = !configProblem && credentialsReady
+  const setupMessage = status ? status.message : 'Loading…'
+  const ready = Boolean(status?.ready)
   const uploading =
     share.progress !== null &&
     (share.progress.phase === 'preparing' ||
@@ -43,17 +27,17 @@ export function SharePanel({
     share.busy
 
   useEffect(() => {
-    if (autoStart && ready && !share.share && !autoStarted.current) {
+    if (autoStart && status?.autoShare && ready && !share.share && !autoStarted.current) {
       autoStarted.current = true
       void share.upload(expiry)
     }
-  }, [autoStart, ready, share, expiry])
+  }, [autoStart, status, ready, share, expiry])
 
   if (!ready) {
     return (
       <div className={`share-panel${compact ? ' share-panel--compact' : ''}`}>
         <p className="muted">
-          {configProblem ?? 'Add your storage credentials'} to share links from your own cloud.
+          {setupMessage ?? 'Add your storage credentials'} to share links from your own cloud.
         </p>
         <button
           type="button"
